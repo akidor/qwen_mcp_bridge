@@ -168,11 +168,14 @@ class McpPool:
         await session.initialize()
         return session
 
-    def list_openai_tools(self) -> list[dict]:
-        """stdio MCP 도구 + in-process ui 도구를 합쳐 OpenAI 형식으로 반환."""
+    def list_openai_tools(self, domains: frozenset[str] | None = None) -> list[dict]:
+        """stdio MCP 도구 + in-process ui 도구를 OpenAI 형식으로 반환.
+        domains 주어지면 그 도메인만(스코핑). UI 도구는 항상 포함."""
         from qwen_mcp_bridge.ui_tools import list_ui_openai_tools
         result: list[dict] = []
         for domain, tools in self._tools_by_domain.items():
+            if domains is not None and domain not in domains:
+                continue
             for t in tools:
                 result.append(mcp_tool_to_openai(t, domain))
         result.extend(list_ui_openai_tools())

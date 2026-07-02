@@ -26,6 +26,7 @@ from typing import Any, AsyncIterator
 import httpx
 
 from qwen_mcp_bridge._tool_result import truncate_tool_text
+from qwen_mcp_bridge.intent_scope import scoped_domains
 from qwen_mcp_bridge.visual_filter import (
     EXISTING_BUILDING_STATISTICS_TOOL,
     filter_buildable_candidate_result,
@@ -217,17 +218,20 @@ async def run_chat_streaming(
 ) -> AsyncIterator[bytes]:
     """SSE byte chunks를 yield. FastAPI StreamingResponse로 forward."""
     work = list(messages)
-    tools = pool.list_openai_tools()
 
-    # 의도/라우팅 메타를 가장 먼저 발화 — frontend가 시각화와 디버그 패널에 사용.
+    # intent를 먼저 확정(도구 스코프·thinking 기본값에 사용). 실패 시 general(=전체) 폴백.
+    intent_label = "general"
     try:
         from qwen_mcp_bridge.routing_debug import build_routing_debug
         routing_debug = build_routing_debug(messages, current_parcel=current_parcel_context)
         intent_label = routing_debug["intent"]
         yield _sse({"type": "intent", "label": intent_label})
         yield _sse({"type": "routing_debug", **routing_debug})
-    except Exception as e:  # pragma: no cover — defensive, classify는 순수 함수
+    except Exception as e:  # pragma: no cover — classify는 순수 함수
         logger.warning("routing debug 생성 실패: %s", e)
+
+    domains = scoped_domains(intent_label) if tool_scoping == "intent" else None
+    tools = pool.list_openai_tools(domains)
 
     async with httpx.AsyncClient(timeout=request_timeout) as client:
         for iteration in range(max_iterations):
