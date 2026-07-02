@@ -269,6 +269,8 @@ async def run_chat_streaming(
                     sentinel = item
 
             if sentinel is None:
+                # vLLM 스트림 오류(이터레이터 0회 yield) — 호출부에 알려 폴백·친화 실패를 억제.
+                state["stream_empty"] = True
                 yield _sse({"type": "status", "message": "vLLM 스트림이 비어있음"})
                 return  # [DONE] emit 없음 — 호출부 담당
 
@@ -419,8 +421,9 @@ async def run_chat_streaming(
         ):
             yield chunk
 
-        # 스코프 실행이 미완료면 전체 도구로 1회 폴백 재시도
-        if not st["completed"] and domains is not None:
+        # 스코프 실행이 미완료면 전체 도구로 1회 폴백 재시도.
+        # stream_empty는 vLLM 오류이므로 폴백 대상 아님 — 억제.
+        if not st["completed"] and not st.get("stream_empty") and domains is not None:
             yield _sse({"type": "status", "message": "도구 범위를 넓혀 다시 시도합니다..."})
             st = {"completed": False}
             work = list(messages)
@@ -434,7 +437,8 @@ async def run_chat_streaming(
                 yield chunk
 
         # 최종 실패 시 친화 메시지(기존 문구). [DONE]은 아래에서 정확히 1회 emit.
-        if not st["completed"]:
+        # stream_empty는 스트림 오류이므로 이터레이션 소진이 아님 — 친화 메시지 억제.
+        if not st["completed"] and not st.get("stream_empty"):
             friendly = (
                 f"도구를 {max_iterations}번 호출했지만 최종 답변을 만들지 못했습니다. "
                 f"질문을 더 구체적으로 다시 시도해 주세요 (예: 좁은 범위·필지·필터 명시)."
