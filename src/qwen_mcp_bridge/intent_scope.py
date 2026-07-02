@@ -15,7 +15,9 @@ class IntentScope:
 
 INTENT_SCOPE: dict[str, IntentScope] = {
     "locate_show":             IntentScope(frozenset({"locate"}), False),
-    "parcel_detail":           IntentScope(frozenset({"locate", "inspect"}), False),
+    # parcel_detail: _address_detail_hint / _current_parcel_detail_hint 모두
+    # analyze__evaluate_buildability를 체인에 포함 → analyze 도메인 노출 필요.
+    "parcel_detail":           IntentScope(frozenset({"locate", "inspect", "analyze"}), False),
     "nearby_context":          IntentScope(frozenset({"locate", "reach", "analyze"}), False),
     "existing_buildings":      IntentScope(frozenset({"locate", "analyze"}), True),
     "existing_building_stats": IntentScope(frozenset({"locate", "analyze"}), True),
@@ -32,4 +34,6 @@ def scoped_domains(intent: str) -> frozenset[str] | None:
     sc = scope_for(intent)
     if not sc.domains:
         return None
+    # 방어적 보강: INTENT_SCOPE 모든 비-general 항목에 locate가 포함돼 있지만,
+    # 테이블 오기입 시 locate 도구까지 잘리지 않도록 명시적으로 합산.
     return sc.domains | {"locate"}
