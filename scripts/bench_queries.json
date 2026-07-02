@@ -1,0 +1,37 @@
+[
+  {
+    "q": "서울 강남구 역삼동 826-1 어디야",
+    "expect_intent": "locate_show",
+    "expect_core_tools": ["locate__search_address"]
+  },
+  {
+    "q": "서울 강남구 역삼동 826-1 필지 정보 알려줘",
+    "expect_intent": "parcel_detail",
+    "expect_core_tools": ["locate__search_address", "locate__get_parcel"]
+  },
+  {
+    "q": "역삼동 826-1 주변에 뭐가 있어",
+    "expect_intent": "nearby_context",
+    "expect_core_tools": ["locate__search_address"]
+  },
+  {
+    "q": "역삼동 826-1 주변 기존 건물 보여줘",
+    "expect_intent": "existing_buildings",
+    "expect_core_tools": ["locate__search_address"]
+  },
+  {
+    "q": "역삼동 일대 건물 평균 층수 통계 알려줘",
+    "expect_intent": "existing_building_stats",
+    "expect_core_tools": ["locate__search_address"]
+  },
+  {
+    "q": "역삼동 826-1 매수 전 위험요소 체크해줘",
+    "expect_intent": "risk_check",
+    "expect_core_tools": ["locate__search_address", "locate__get_parcel"]
+  },
+  {
+    "q": "역삼동 826-1로 신축 매스 후보 만들어줘",
+    "expect_intent": "new_build_candidates",
+    "expect_core_tools": ["locate__search_address", "locate__get_parcel"]
+  }
+]
