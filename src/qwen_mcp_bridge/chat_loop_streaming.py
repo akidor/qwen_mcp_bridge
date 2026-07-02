@@ -218,8 +218,6 @@ async def run_chat_streaming(
     default_max_tokens: int = 0,
 ) -> AsyncIterator[bytes]:
     """SSE byte chunks를 yield. FastAPI StreamingResponse로 forward."""
-    work = list(messages)
-
     # intent를 먼저 확정(도구 스코프·thinking 기본값에 사용). 실패 시 general(=전체) 폴백.
     intent_label = "general"
     try:
@@ -239,7 +237,22 @@ async def run_chat_streaming(
         extra_body, intent_label, thinking_mode=thinking_mode, default_max_tokens=default_max_tokens
     )
 
-    async with httpx.AsyncClient(timeout=request_timeout) as client:
+    # --- 내부 헬퍼: 도구 루프 1회 실행 ---
+    # pool은 클로저로 캡처. [DONE]/친화 실패는 emit하지 않음 — 호출부 담당.
+    # 완료 여부는 state["completed"] = True 로 기록.
+    async def _tool_loop(
+        client: httpx.AsyncClient,
+        work: list[dict],
+        tools: list[dict],
+        *,
+        max_iterations: int,
+        extra_body: dict | None,
+        max_tool_result_bytes: int,
+        model: str,
+        vllm_base_url: str,
+        vllm_api_key: str,
+        state: dict,
+    ) -> AsyncIterator[bytes]:
         for iteration in range(max_iterations):
             sentinel: dict | None = None
             async for item in _stream_vllm_iter(
@@ -257,8 +270,7 @@ async def run_chat_streaming(
 
             if sentinel is None:
                 yield _sse({"type": "status", "message": "vLLM 스트림이 비어있음"})
-                yield _sse("[DONE]")
-                return
+                return  # [DONE] emit 없음 — 호출부 담당
 
             finish = sentinel.get("_finish_reason")
             assistant_msg = sentinel["_assistant_msg_for_history"]
@@ -282,7 +294,7 @@ async def run_chat_streaming(
                         "message": "최종 답변 자동 요청...",
                     })
                     continue
-                yield _sse("[DONE]")
+                state["completed"] = True  # [DONE] emit 없음 — 호출부 담당
                 return
 
             # tool_calls — dispatch 후 다음 iter
@@ -393,24 +405,52 @@ async def run_chat_streaming(
                     "tool_call_id": tc["id"],
                     "content": tool_text,
                 })
+        # max_iter 소진 — 친화 메시지는 호출부 담당. 그냥 return.
 
-        # max iter — friendly 한국어 content chunk를 OpenAI delta 형식으로 emit
-        friendly = (
-            f"도구를 {max_iterations}번 호출했지만 최종 답변을 만들지 못했습니다. "
-            f"질문을 더 구체적으로 다시 시도해 주세요 (예: 좁은 범위·필지·필터 명시)."
-        )
-        yield _sse({
-            "id": "bridge-maxiter",
-            "object": "chat.completion.chunk",
-            "model": model,
-            "choices": [{
-                "index": 0,
-                "delta": {"role": "assistant", "content": friendly},
-                "finish_reason": "stop",
-            }],
-        })
-        yield _sse({
-            "type": "status",
-            "message": f"max_iterations={max_iterations} 도달",
-        })
+    async with httpx.AsyncClient(timeout=request_timeout) as client:
+        st = {"completed": False}
+        work = list(messages)
+        async for chunk in _tool_loop(
+            client, work, tools,
+            max_iterations=max_iterations, extra_body=extra_body,
+            max_tool_result_bytes=max_tool_result_bytes,
+            model=model, vllm_base_url=vllm_base_url, vllm_api_key=vllm_api_key,
+            state=st,
+        ):
+            yield chunk
+
+        # 스코프 실행이 미완료면 전체 도구로 1회 폴백 재시도
+        if not st["completed"] and domains is not None:
+            yield _sse({"type": "status", "message": "도구 범위를 넓혀 다시 시도합니다..."})
+            st = {"completed": False}
+            work = list(messages)
+            async for chunk in _tool_loop(
+                client, work, pool.list_openai_tools(None),
+                max_iterations=max_iterations, extra_body=extra_body,
+                max_tool_result_bytes=max_tool_result_bytes,
+                model=model, vllm_base_url=vllm_base_url, vllm_api_key=vllm_api_key,
+                state=st,
+            ):
+                yield chunk
+
+        # 최종 실패 시 친화 메시지(기존 문구). [DONE]은 아래에서 정확히 1회 emit.
+        if not st["completed"]:
+            friendly = (
+                f"도구를 {max_iterations}번 호출했지만 최종 답변을 만들지 못했습니다. "
+                f"질문을 더 구체적으로 다시 시도해 주세요 (예: 좁은 범위·필지·필터 명시)."
+            )
+            yield _sse({
+                "id": "bridge-maxiter",
+                "object": "chat.completion.chunk",
+                "model": model,
+                "choices": [{
+                    "index": 0,
+                    "delta": {"role": "assistant", "content": friendly},
+                    "finish_reason": "stop",
+                }],
+            })
+            yield _sse({
+                "type": "status",
+                "message": f"max_iterations={max_iterations} 도달",
+            })
         yield _sse("[DONE]")
