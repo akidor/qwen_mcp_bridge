@@ -211,6 +211,9 @@ async def run_chat_streaming(
     extra_body: dict | None = None,
     max_tool_result_bytes: int = 0,
     current_parcel_context: dict[str, Any] | None = None,
+    tool_scoping: str = "off",
+    thinking_mode: str = "always_on",
+    default_max_tokens: int = 0,
 ) -> AsyncIterator[bytes]:
     """SSE byte chunks를 yield. FastAPI StreamingResponse로 forward."""
     work = list(messages)

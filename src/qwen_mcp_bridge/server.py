@@ -18,6 +18,21 @@ from qwen_mcp_bridge.query_policy import build_routing_hint
 
 logger = logging.getLogger(__name__)
 
+# 요청 바디에서 extra_body로 전달하지 않을 예약 키.
+# 레버 키(tool_scoping, thinking_mode)는 분리 후 별도 인자로 전달.
+_RESERVED_BODY_KEYS = {
+    "messages", "model", "stream", "tools", "tool_choice", "metadata",
+    "current_parcel", "tool_scoping", "thinking_mode",
+}
+
+
+def split_lever_overrides(body: dict, settings) -> tuple[dict, str, str, int]:
+    """요청 바디에서 레버 예약키를 분리. (extra_body, tool_scoping, thinking_mode, default_max_tokens)."""
+    extra_body = {k: v for k, v in body.items() if k not in _RESERVED_BODY_KEYS}
+    tool_scoping = str(body.get("tool_scoping") or settings.tool_scoping)
+    thinking_mode = str(body.get("thinking_mode") or settings.thinking_mode)
+    return extra_body, tool_scoping, thinking_mode, settings.default_max_tokens
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -89,10 +104,8 @@ async def chat_completions(request: Request) -> Any:
         merged_messages = [{"role": "system", "content": bridge_system_content}, *user_messages]
 
     # 클라이언트의 vLLM 전용 옵션 (chat_template_kwargs, temperature, max_tokens 등) forward
-    extra_body = {
-        k: v for k, v in body.items()
-        if k not in {"messages", "model", "stream", "tools", "tool_choice", "metadata", "current_parcel"}
-    }
+    # 레버 예약키는 분리하여 별도 인자로 전달
+    extra_body, tool_scoping, thinking_mode, default_max_tokens = split_lever_overrides(body, settings)
 
     # stream=true면 SSE 스트리밍 응답
     if body.get("stream") is True:
@@ -107,6 +120,9 @@ async def chat_completions(request: Request) -> Any:
             extra_body=extra_body,
             max_tool_result_bytes=settings.mcp_tool_result_max_bytes,
             current_parcel_context=current_parcel_context,
+            tool_scoping=tool_scoping,
+            thinking_mode=thinking_mode,
+            default_max_tokens=default_max_tokens,
         )
         return StreamingResponse(
             gen,
