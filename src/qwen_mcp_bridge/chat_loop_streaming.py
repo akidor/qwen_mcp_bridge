@@ -27,6 +27,7 @@ import httpx
 
 from qwen_mcp_bridge._tool_result import truncate_tool_text
 from qwen_mcp_bridge.intent_scope import scoped_domains
+from qwen_mcp_bridge.gen_params import resolve_gen_extra_body
 from qwen_mcp_bridge.visual_filter import (
     EXISTING_BUILDING_STATISTICS_TOOL,
     filter_buildable_candidate_result,
@@ -232,6 +233,11 @@ async def run_chat_streaming(
 
     domains = scoped_domains(intent_label) if tool_scoping == "intent" else None
     tools = pool.list_openai_tools(domains)
+
+    # intent 확정 후 생성 파라미터 기본값 주입(레버 B·C). 클라이언트 명시값 불침범.
+    extra_body = resolve_gen_extra_body(
+        extra_body, intent_label, thinking_mode=thinking_mode, default_max_tokens=default_max_tokens
+    )
 
     async with httpx.AsyncClient(timeout=request_timeout) as client:
         for iteration in range(max_iterations):
