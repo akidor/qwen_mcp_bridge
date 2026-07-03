@@ -11,7 +11,7 @@ def test_defaults_when_request_omits():
     s = _settings()
     eb, ts, tm, dmt = split_lever_overrides({"messages": [], "temperature": 0.2}, s)
     assert ts == s.tool_scoping == "off"
-    assert tm == s.thinking_mode == "always_on"
+    assert tm == s.thinking_mode == "intent_conditional"
     assert dmt == s.default_max_tokens == 0
     assert eb == {"temperature": 0.2}                # 예약키 제거, 나머지 passthrough
 

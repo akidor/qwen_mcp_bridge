@@ -45,3 +45,10 @@ def test_scope_covers_routing_hint(q, expected):
     for tool in set(re.findall(r"[a-z_]+__[a-z_]+", hint)):
         d = tool.split("__")[0]
         assert d in dom, f"{expected}: {tool}의 도메인 {d}가 스코프 {dom}에 없음"
+
+
+def test_thinking_scope_table():
+    """A/B 튜닝: nearby_context는 thinking ON(복잡), locate_show/parcel_detail는 OFF(단순)."""
+    assert isc.scope_for("nearby_context").enable_thinking is True   # A/B 튜닝 FIX
+    assert isc.scope_for("locate_show").enable_thinking is False     # 단순 intent, 이미 OFF
+    assert isc.scope_for("parcel_detail").enable_thinking is False   # 단순 intent, 이미 OFF

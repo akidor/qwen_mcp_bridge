@@ -18,7 +18,7 @@ INTENT_SCOPE: dict[str, IntentScope] = {
     # parcel_detail: _address_detail_hint / _current_parcel_detail_hint 모두
     # analyze__evaluate_buildability를 체인에 포함 → analyze 도메인 노출 필요.
     "parcel_detail":           IntentScope(frozenset({"locate", "inspect", "analyze"}), False),
-    "nearby_context":          IntentScope(frozenset({"locate", "reach", "analyze"}), False),
+    "nearby_context":          IntentScope(frozenset({"locate", "reach", "analyze"}), True),
     "existing_buildings":      IntentScope(frozenset({"locate", "analyze"}), True),
     "existing_building_stats": IntentScope(frozenset({"locate", "analyze"}), True),
     "risk_check":              IntentScope(frozenset({"locate", "inspect", "analyze"}), True),

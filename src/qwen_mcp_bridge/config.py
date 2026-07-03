@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # latency 레버 (기본 OFF = 현행 동작 보존)
     tool_scoping: str = "off"          # "off" | "intent"
     default_max_tokens: int = 0        # 0 = 무제한(주입 안 함)
-    thinking_mode: str = "always_on"   # "always_on" | "intent_conditional" | "off"
+    thinking_mode: str = "intent_conditional"   # "always_on" | "intent_conditional" | "off"
 
     model_config = SettingsConfigDict(
         env_file=".env",

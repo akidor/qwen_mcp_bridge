@@ -34,6 +34,12 @@ def test_intent_conditional_uses_scope_table():
     assert complex_["chat_template_kwargs"]["enable_thinking"] is True   # 복잡 intent → on
 
 
+def test_intent_conditional_nearby_context_thinking_on():
+    """A/B 튜닝: nearby_context는 intent_conditional에서 thinking ON."""
+    nearby = resolve_gen_extra_body({}, "nearby_context", thinking_mode="intent_conditional", default_max_tokens=0)
+    assert nearby["chat_template_kwargs"]["enable_thinking"] is True
+
+
 def test_client_raw_enable_thinking_wins():
     eb = resolve_gen_extra_body({"chat_template_kwargs": {"enable_thinking": True}},
                                 "parcel_detail", thinking_mode="off", default_max_tokens=0)
