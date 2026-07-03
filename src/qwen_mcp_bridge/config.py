@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     mcp_tool_timeout: float = 60.0
     mcp_tool_result_max_bytes: int = 16384
 
-    # latency 레버 (기본 OFF = 현행 동작 보존)
+    # latency 레버. thinking은 A/B 검증 후 intent_conditional 채택(단순 질의 ~2× 단축);
+    # scoping·max_tokens는 회귀/미검증으로 OFF 유지.
     tool_scoping: str = "off"          # "off" | "intent"
     default_max_tokens: int = 0        # 0 = 무제한(주입 안 함)
     thinking_mode: str = "intent_conditional"   # "always_on" | "intent_conditional" | "off"

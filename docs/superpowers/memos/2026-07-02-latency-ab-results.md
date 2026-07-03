@@ -27,6 +27,20 @@
 3. **`THINKING_MODE=intent_conditional`은 (1) 수정 후 재측정에서 회귀 0이면 채택** — 단순 질의 2× 이득.
 4. **`TOOL_SCOPING`**: combined에선 회귀 원인 아님(원인은 thinking·max_tokens). 단독 이득은 prefix-cache 가설상 modest. 별도 variant A 측정으로 확인 권장.
 
-## 미보정/후속
-- bench_queries.json `expect_intent`/`expect_core_tools` 재보정(실제 분류 기준). "품질" 컬럼 플래그 일부는 이 미보정 탓.
-- runs=1이라 latency 분산 큼 — 채택 전 runs≥3 재측정 권장.
+## 튜닝 후 확정 (2026-07-03, 브릿지 재기동 후 shipped 기본값 intent_conditional)
+튜닝: `nearby_context` thinking OFF→ON, `THINKING_MODE` 기본 intent_conditional 채택(scoping·max_tokens는 OFF 유지).
+
+runs=3 재측정(shipped 기본값, 오버라이드 없음):
+| 질의 | intent | 중앙 latency | 완료율 |
+|---|---|---|---|
+| 826-1 어디야 | locate_show | 27.1s | **3/3** |
+| 주변 뭐가 있어 | nearby_context | 98.0s | 2/3 |
+
+- **locate_show 승리 확정**: 3/3 완료, 27.1s (baseline 47.3s 대비 ~1.7×, 안정).
+- **nearby_context 무회귀**: 2/3 완료·중앙 98s ≈ baseline(88.6s). 1/3 미완료는 **max_iterations=5 근처 기존 분산**(baseline도 동일 성격) — 플립이 유발한 게 아님. 평균층수도 baseline에서 이미 폭주(234s) 불안정.
+- **결론: intent_conditional 채택 = 무회귀. 단순 질의 ~1.7~2× 단축.**
+
+## 별개 사전 이슈(후속)
+- 복잡 멀티툴 질의가 가끔 `max_iterations=5` 초과로 미완료(nearby ~1/3). thinking 무관·기존 문제. 완화안: max_iterations 상향 또는 라우팅 개선 — 별도 과제.
+- bench_queries.json `expect_intent`/`expect_core_tools` 실측 재보정(분류기 문구 민감). "품질" 플래그 일부는 이 미보정 탓.
+- scoping(variant A) 단독 이득·max_tokens 상향값은 미채택·미측정 — 필요 시 runs≥3 A/B 후 결정.
